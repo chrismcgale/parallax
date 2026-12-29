@@ -93,7 +93,7 @@ this section and in the mount section.
 | Own bar, 1280 px, 200 mm | 914 | 0.14 cm | 0.55 cm | 3.4 cm | 14 cm | 1.43 m |
 
 Use **120 mm** for the own bar. It decreases the noise at 5 m to less than one third of the OAK-D
-Lite value, and it fits across the 150 mm payload bay of tern. Make the bar with a second hole
+Lite value. It also fits across the 150 mm payload bay of tern. Make the bar with a second hole
 position at 60 mm for close work indoors.
 
 A rotation error between the two cameras causes a bias that noise averaging does not remove. A yaw
