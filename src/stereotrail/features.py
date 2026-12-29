@@ -96,7 +96,20 @@ def detect(
     border: int = 10,
 ) -> np.ndarray:
     """(N, 2) new corners (x, y). `taken` holds points that already occupy the grid."""
-    score = corner_score(to_gray(image), 2)
+    return select(corner_score(to_gray(image), 2), taken, cell, per_cell, spacing, threshold,
+                  border)
+
+
+def select(
+    score: np.ndarray,
+    taken: np.ndarray | None = None,
+    cell: int = 40,
+    per_cell: int = 4,
+    spacing: int = 7,
+    threshold: float = 12.0,
+    border: int = 10,
+) -> np.ndarray:
+    """The corners of a score image. The CPU and the CUDA score share this step."""
     taken = np.empty((0, 2)) if taken is None else np.asarray(taken, float)
     found = _select(score, taken, cell, per_cell, spacing, threshold, border)
     if not found:

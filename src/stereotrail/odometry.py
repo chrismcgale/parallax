@@ -10,9 +10,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import ba, features, klt, pose, se3, stereo
+from . import ba, frontend, pose, se3
 from .camera import StereoCamera
-from .image import pyramid
 
 
 @dataclass(frozen=True)
@@ -25,6 +24,7 @@ class Config:
     refine_reprojection: bool = True
     window: int = 8  # poses in the bundle adjustment, 0 for none
     seed: int = 0
+    device: str = "cpu"  # "cpu" or "cuda" for corners, tracking and stereo matching
 
 
 @dataclass
@@ -46,6 +46,7 @@ class Odometry:
     config: Config = field(default_factory=Config)
 
     def __post_init__(self):
+        self.front = frontend.make(self.config.device)
         self.rng = np.random.default_rng(self.config.seed)
         self.pose = np.eye(4)
         self.motion = np.eye(4)  # last relative motion, previous camera to current camera
@@ -94,14 +95,14 @@ class Odometry:
 
     def _measure(self, levels, right, points):
         """Stereo measurements (uL, v, uR) of left points, and the mask of the matched ones."""
-        disparity = stereo.match(levels[0], right, points)
+        disparity = self.front.match(levels, right, points)
         good = np.isfinite(disparity)
         return np.column_stack([points, points[:, 0] - disparity])[good], good
 
     def process(self, left: np.ndarray, right: np.ndarray) -> Frame:
         config = self.config
-        levels = pyramid(left, config.levels)
-        right = pyramid(right, 1)[0]
+        levels = self.front.pyramid(left, config.levels)
+        right = self.front.pyramid(right, 1)
         ids = np.empty(0, np.int64)
         measurements = np.empty((0, 3))
         previous = np.empty((0, 2))
@@ -114,7 +115,7 @@ class Odometry:
             guess = self.camera.project(
                 se3.apply(self.motion, self.camera.triangulate(last))
             )[:, :2]
-            moved, good = klt.track(self.pyramid, levels, last[:, :2], guess)
+            moved, good = self.front.track(self.pyramid, levels, last[:, :2], guess)
             current, matched = self._measure(levels, right, moved[good])
             keep = np.flatnonzero(good)[matched]
             tracked = len(keep)
@@ -141,7 +142,7 @@ class Odometry:
                 self._adjust()
 
         taken = np.vstack([measurements[:, :2], outliers[:, 2:]])
-        corners = features.detect(levels[0], taken, cell=config.cell, per_cell=config.per_cell)
+        corners = self.front.detect(levels, taken, cell=config.cell, per_cell=config.per_cell)
         fresh, _ = self._measure(levels, right, corners)
         new_ids = np.arange(self.next_id, self.next_id + len(fresh))
         self.next_id += len(fresh)

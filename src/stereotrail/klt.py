@@ -102,19 +102,20 @@ def track(
     iterations: int = 20,
     max_error: float = 14.0,
     max_round_trip: float = 0.7,
+    solve=_track,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Positions of `points` in the second pyramid and a mask of the good ones.
 
     A point is good if the patch difference is small and if the track from the second image
-    back to the first one ends near the start.
+    back to the first one ends near the start. `solve` is `_track` or its CUDA version.
     """
     if not len(points):
         return np.empty((0, 2)), np.zeros(0, bool)
     points = np.asarray(points, float)
     guess = points if guess is None else np.asarray(guess, float)
-    moved, error = _track(first, second, points, guess, radius, iterations)
+    moved, error = solve(first, second, points, guess, radius, iterations)
     # The start of the return track is shifted, so that it does not begin at the answer.
-    back, back_error = _track(second, first, moved, moved + (points - guess), radius, iterations)
+    back, back_error = solve(second, first, moved, moved + (points - guess), radius, iterations)
     good = (error >= 0) & (error < max_error) & (back_error >= 0)
     good &= np.linalg.norm(back - points, axis=1) < max_round_trip
     return moved, good

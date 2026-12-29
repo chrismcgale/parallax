@@ -74,6 +74,8 @@ def main() -> None:
     odometry.add_argument("--window", type=int, default=8,
                           help="poses in the bundle adjustment, 0 for none")
     odometry.add_argument("--seed", type=int, default=0)
+    odometry.add_argument("--cuda", action="store_true",
+                          help="corners, tracking and stereo matching on the GPU")
     args = parser.parse_args()
 
     if args.command == "render":
@@ -85,7 +87,7 @@ def main() -> None:
         return
     drive = sequence.Sequence(args.data)
     config = Config(refine_reprojection=not args.no_refine, window=args.window,
-                    seed=args.seed)
+                    seed=args.seed, device="cuda" if args.cuda else "cpu")
     result = run(drive, config)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     save(result, args.out)
