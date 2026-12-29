@@ -45,6 +45,22 @@ def residuals(
     return camera.project(se3.apply(transform, points)) - observed
 
 
+def votes(
+    camera: StereoCamera,
+    rotation: np.ndarray,
+    translation: np.ndarray,
+    source: np.ndarray,
+    observed: np.ndarray,
+    threshold: float,
+) -> np.ndarray:
+    """(K, N) True where point n is an inlier of hypothesis k."""
+    moved = np.einsum("kij,nj->kni", rotation, source) + translation[:, None]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        projected = camera.project(moved.reshape(-1, 3)).reshape(len(rotation), len(source), 3)
+    error = np.linalg.norm(projected - observed, axis=2)
+    return (error < threshold) & (moved[:, :, 2] > 0)
+
+
 def projection_jacobian(camera: StereoCamera, points: np.ndarray) -> np.ndarray:
     """(N, 3, 3) derivative of (uL, v, uR) with respect to the camera point."""
     x, y, z = points.T
@@ -103,6 +119,8 @@ def estimate(
     hypotheses: int = 200,
     threshold: float = 1.5,
     refine_reprojection: bool = True,
+    count_votes=votes,
+    refine_pose=refine,
 ) -> PoseResult | None:
     """Pose of the second pair from (N, 3) measurements (uL, v, uR) in both pairs.
 
@@ -115,20 +133,16 @@ def estimate(
 
     picks = rng.integers(0, count, size=(hypotheses, 3))
     rotation, translation = _align_batch(source[picks], target[picks])
-    moved = np.einsum("kij,nj->kni", rotation, source) + translation[:, None]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        projected = camera.project(moved.reshape(-1, 3)).reshape(hypotheses, count, 3)
-    error = np.linalg.norm(projected - second, axis=2)
-    votes = (error < threshold) & (moved[:, :, 2] > 0)
-    best = int(votes.sum(1).argmax())
-    inliers = votes[best]
+    agree = count_votes(camera, rotation, translation, source, second, threshold)
+    best = int(agree.sum(1).argmax())
+    inliers = agree[best]
     if inliers.sum() < 6:
         return None
     transform = se3.make(rotation[best], translation[best])
 
     for _ in range(2):
         if refine_reprojection:
-            transform = refine(camera, transform, source[inliers], second[inliers])
+            transform = refine_pose(camera, transform, source[inliers], second[inliers])
         else:
             # Far points have a large depth error: weight by the inverse variance of the point.
             variance = np.trace(camera.point_covariance(second[inliers]), axis1=1, axis2=2)

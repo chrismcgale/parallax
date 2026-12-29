@@ -41,11 +41,22 @@ Recording: `docs/own-camera/RECORDING.md`. Start the camera only when the owner 
   - `corners.cu`: score only. `features.select` picks the corners on the CPU for both devices.
   - `track.cu`: one warp for each point. `klt.track` does the round-trip test for both devices.
   - `stereo.cu`: one block for each point, one thread for each disparity.
-- Pose solver and bundle adjustment: `pose.py`, `ba.py` (numpy, CPU).
+- Pose solver and bundle adjustment: `native.py` (numba, one CPU thread, the default).
+  `pose.py` and `ba.py` (numpy) are the reference: `Config(solver="reference")` or
+  `run --reference-solver`. `tests/test_native.py` compares the two, and
+  `scripts/accuracy.py` compares them on whole drives.
+- All steps of one frame run in sequence on one thread. There is no solver thread: the solver
+  takes a few milliseconds, and a thread would make the result depend on the timing.
 - Recorder: `oak.py`, `recording.py`. It does not use the front end.
 
 ## Gotchas
 
+- Change the reference solver and `native.py` together.
+- `Odometry()` calls `native.warm_up`. The first call after a change of `native.py` compiles the
+  kernels, which takes some seconds. numba keeps the result in `__pycache__`.
+- Set `OPENBLAS_NUM_THREADS=1` for the reference solver on a loaded machine. Its BLAS threads
+  compete with the other processes. The compiled solver does not have this problem.
+- `scripts/bench.py --rate 20` gives the latency with idle time between frames.
 - Change the CPU and the CUDA code together. The kernels repeat the CPU arithmetic in float.
 - Positions are double in the kernels. A position becomes an integer part and a float fraction.
 - Do not use texture filtering: it has 8-bit fractions and does not agree with the CPU.
@@ -57,4 +68,9 @@ Recording: `docs/own-camera/RECORDING.md`. Start the camera only when the owner 
 
 ## Changelog and decisions
 
+- 2026-12-29: compiled the pose solver and bundle adjustment with numba (`native.py`), and
+  vectorized the point bookkeeping in `odometry.py`. Profile before this change (CUDA front end,
+  640 x 480): bundle adjustment about 60 ms, pose solver about 20 ms, front end about 5 ms for
+  each frame. No CUDA solver: the problem is small (about 500 points, 7 free poses).
+- 2026-12-29: the plan for an own camera (`docs/own-camera`) is stopped. The files stay.
 - Added the CUDA front end (corners, tracker, stereo), `--cuda`, `scripts/bench.py`.

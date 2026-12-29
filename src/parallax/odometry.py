@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import ba, frontend, pose, se3
+from . import ba, frontend, native, pose, se3
 from .camera import StereoCamera
 
 
@@ -25,6 +25,7 @@ class Config:
     window: int = 8  # poses in the bundle adjustment, 0 for none
     seed: int = 0
     device: str = "cpu"  # "cpu" or "cuda" for corners, tracking and stereo matching
+    solver: str = "native"  # pose and bundle adjustment: "native" or "reference" (numpy)
 
 
 @dataclass
@@ -47,6 +48,13 @@ class Odometry:
 
     def __post_init__(self):
         self.front = frontend.make(self.config.device)
+        if self.config.solver == "native":
+            self._estimate, self._solve = native.estimate, native.solve
+            native.warm_up(self.camera)
+        elif self.config.solver == "reference":
+            self._estimate, self._solve = pose.estimate, ba.solve
+        else:
+            raise ValueError(f"unknown solver: {self.config.solver}")
         self.rng = np.random.default_rng(self.config.seed)
         self.pose = np.eye(4)
         self.motion = np.eye(4)  # last relative motion, previous camera to current camera
@@ -56,7 +64,9 @@ class Odometry:
         self.next_id = 0
         self.trajectory: list[np.ndarray] = []  # T_wc; the window changes the last entries
         self.history: deque = deque(maxlen=max(self.config.window, 1))  # (ids, measurements)
-        self.points: dict[int, np.ndarray] = {}  # world position of the features in the window
+        # World position of the features in the window, with sorted ids.
+        self.point_ids = np.empty(0, np.int64)
+        self.points = np.empty((0, 3))
 
     def _adjust(self) -> None:
         """Bundle adjustment of the last poses. The oldest pose of the window stays fixed."""
@@ -74,13 +84,16 @@ class Odometry:
         kept = np.flatnonzero(seen > 1)
         if len(kept) < 10:
             return
+        # Start from the last solution. A new point comes from the first frame that sees it.
         start = self.camera.triangulate(observed[first[kept]])
-        for row, k in enumerate(kept):
-            found = self.points.get(int(ids[k]))
-            if found is None:
-                start[row] = se3.apply(poses[camera_index[first[k]]], start[row : row + 1])[0]
-            else:
-                start[row] = found
+        row = np.searchsorted(self.point_ids, ids[kept])
+        known = row < len(self.point_ids)
+        known[known] = self.point_ids[row[known]] == ids[kept][known]
+        seen_first = camera_index[first[kept]]
+        for c in np.unique(seen_first[~known]):
+            new = ~known & (seen_first == c)
+            start[new] = se3.apply(poses[c], start[new])
+        start[known] = self.points[row[known]]
         problem = ba.Problem(
             np.array([se3.inverse(p) for p in poses]),
             start,
@@ -88,9 +101,9 @@ class Odometry:
             np.searchsorted(kept, point_index[useful]),
             observed[useful],
         )
-        solved, points, _ = ba.solve(self.camera, problem, iterations=5)
+        solved, points, _ = self._solve(self.camera, problem, iterations=5)
         self.trajectory[-size:] = [se3.inverse(t) for t in solved]
-        self.points = {int(i): x for i, x in zip(ids[kept], points, strict=True)}
+        self.point_ids, self.points = ids[kept], points
         self.pose = self.trajectory[-1]
 
     def _measure(self, levels, right, points):
@@ -119,7 +132,7 @@ class Odometry:
             current, matched = self._measure(levels, right, moved[good])
             keep = np.flatnonzero(good)[matched]
             tracked = len(keep)
-            result = pose.estimate(
+            result = self._estimate(
                 self.camera, last[keep], current, self.rng, config.hypotheses,
                 config.threshold, config.refine_reprojection,
             )

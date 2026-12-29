@@ -1,10 +1,16 @@
-"""Time of each front end stage and of the whole odometry, on the CPU and with CUDA.
+"""Time of each stage and of the whole odometry, on the CPU and with CUDA.
 
-The input is the rendered town with the image size of the OAK-D Lite (640 x 480): the first
-frames of the reference drive. No camera is used. The script renders the frames one time and
-keeps them in ~/.cache/parallax. It also compares the two trajectories with the truth.
+The default input is the rendered town with the image size of the OAK-D Lite (640 x 480): the
+first frames of the reference drive. The script renders the frames one time and keeps them in
+~/.cache/parallax. With --data it reads a rendered drive instead. The times do not include the
+read of the images.
 
-    taskset -c 0-3 uv run python scripts/bench.py --frames 120
+With --rate, each frame starts on a fixed clock, as with a camera. The CPU and the GPU are
+then idle between frames and can go to a lower clock, so the times are usually longer.
+
+    taskset -c 0-3 uv run python scripts/bench.py --frames 200
+    taskset -c 0-3 uv run python scripts/bench.py --data ~/.cache/parallax/town \
+        --devices cuda --rate 20
 """
 
 import argparse
@@ -28,6 +34,8 @@ from parallax.odometry import Config, Odometry
 # (0.5 m), not 7.5 cm, because the town is much larger than a room.
 CAMERA = StereoCamera(640, 480, 430.0, 430.0, 319.5, 239.5, 0.5)
 STAGES = ("pyramid", "detect", "track", "match")
+SOLVERS = ("pose", "bundle adj.")
+BUDGET_MS = 50.0  # one frame at 20 frames each second
 WARM_UP = 10  # frames that the statistics do not use
 
 
@@ -40,21 +48,21 @@ def gpu_state() -> str:
         return "nvidia-smi is not available"  # Jetson has tegrastats
 
 
-def timed(front, spent: dict) -> SimpleNamespace:
-    """The same front end, with the time of each call added to spent[stage]."""
+def timed(target, spent: dict, names: dict) -> SimpleNamespace:
+    """The functions of `target`, with the time of each call added to spent[name]."""
 
-    def wrap(stage):
-        function = getattr(front, stage)
+    def wrap(attribute, name):
+        function = getattr(target, attribute)
 
         def call(*args, **options):
             start = time.perf_counter()
             result = function(*args, **options)
-            spent[stage] += time.perf_counter() - start
+            spent[name] += time.perf_counter() - start
             return result
 
         return call
 
-    return SimpleNamespace(**{stage: wrap(stage) for stage in STAGES})
+    return SimpleNamespace(**{key: wrap(key, name) for key, name in names.items()})
 
 
 def inputs(path: Path, frames: int):
@@ -78,52 +86,83 @@ def inputs(path: Path, frames: int):
     return list(zip(left, right, strict=True)), poses
 
 
-def measure(images, config: Config):
-    odometry = Odometry(CAMERA, config)
+def measure(camera, images, config: Config, rate: float):
+    """Times [ms] of all frames (stages, front end, solvers, total), poses and feature count."""
+    odometry = Odometry(camera, config)
     spent = defaultdict(float)
-    odometry.front = timed(odometry.front, spent)
+    odometry.front = timed(odometry.front, spent, {stage: stage for stage in STAGES})
+    solvers = SimpleNamespace(estimate=odometry._estimate, solve=odometry._solve)
+    solvers = timed(solvers, spent, {"estimate": "pose", "solve": "bundle adj."})
+    odometry._estimate, odometry._solve = solvers.estimate, solvers.solve
     rows, features = [], []
-    for left, right in images:
+    clock = time.perf_counter()
+    for index, (left, right) in enumerate(images):
+        if rate:
+            time.sleep(max(0.0, clock + index / rate - time.perf_counter()))
         spent.clear()
         start = time.perf_counter()
         frame = odometry.process(left, right)
         total = time.perf_counter() - start
-        rows.append([spent[s] for s in STAGES] + [sum(spent.values()), total])
+        front = sum(spent[s] for s in STAGES)
+        rows.append([spent[s] for s in STAGES] + [front] + [spent[s] for s in SOLVERS] + [total])
         features.append(len(frame.ids))
-    return 1000 * np.array(rows[WARM_UP:]), np.array(odometry.trajectory), np.mean(features)
+    return 1000 * np.array(rows), np.array(odometry.trajectory), np.mean(features)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--frames", type=int, default=120)
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--frames", type=int, default=200)
     parser.add_argument("--cache", type=Path,
                         default=sequence.default_path().parent / "bench-640x480.npz")
+    parser.add_argument("--data", type=Path, help="folder of a rendered drive, not the cache")
+    parser.add_argument("--devices", nargs="+", default=["cpu", "cuda"])
+    parser.add_argument("--solver", default="native", choices=["native", "reference"])
+    parser.add_argument("--rate", type=float, default=0.0, help="frames each second, 0: no wait")
     parser.add_argument("--window", type=int, default=8,
                         help="poses in the bundle adjustment, 0 for none")
     args = parser.parse_args()
-    images, truth = inputs(args.cache, args.frames)
+    if args.data:
+        drive = sequence.Sequence(args.data)
+        count = min(args.frames, len(drive))
+        camera = drive.camera
+        images = [drive.images(k) for k in range(count)]
+        truth = drive.poses[:count]
+    else:
+        camera = CAMERA
+        images, truth = inputs(args.cache, args.frames)
 
     print(f"{platform.machine()}, {len(os.sched_getaffinity(0))} cores, "
           f"{numba.get_num_threads()} numba threads")
-    print(f"{CAMERA.width} x {CAMERA.height}, {len(images)} frames, "
-          f"first {WARM_UP} not counted, window {args.window}")
+    print(f"{camera.width} x {camera.height}, {len(images)} frames, "
+          f"first {WARM_UP} not counted, window {args.window}, solver {args.solver}, "
+          f"rate {args.rate or 'free'}")
     print(f"load average before: {os.getloadavg()[0]:.1f}")
     print(f"GPU before: {gpu_state()}")
     poses = {}
-    frontend.make("cuda")  # fail before the CPU run if there is no library
-    for device in ("cpu", "cuda"):
-        times, poses[device], features = measure(images, Config(device=device, window=args.window))
+    if "cuda" in args.devices:
+        frontend.make("cuda")  # fail before the CPU run if there is no library
+    for device in args.devices:
+        config = Config(device=device, window=args.window, solver=args.solver)
+        times, poses[device], features = measure(camera, images, config, args.rate)
+        counted = times[WARM_UP:]
         final = metrics.position_error(truth, poses[device])[-1]
         length = np.linalg.norm(np.diff(truth[:, :3, 3], axis=0), axis=1).sum()
         print(f"\n{device}: {features:.0f} features for each frame, final position error "
               f"{final:.3f} m after {length:.1f} m")
-        print("  [ms]        median  95th percentile")
-        for name, column in zip((*STAGES, "front end", "odometry"), times.T, strict=True):
-            print(f"  {name:10s}{np.median(column):8.2f}{np.percentile(column, 95):8.2f}")
+        print("  [ms]           median     95th     99th  largest")
+        names = (*STAGES, "front end", *SOLVERS, "odometry")
+        for name, column in zip(names, counted.T, strict=True):
+            values = (*np.percentile(column, (50, 95, 99)), column.max())
+            print(f"  {name:13s}" + "".join(f"{v:9.2f}" for v in values))
+        total = counted[:, -1]
+        print(f"  frames over {BUDGET_MS:.0f} ms: {np.sum(total > BUDGET_MS)} of {len(total)}; "
+              f"largest of the first {WARM_UP} frames: {times[:WARM_UP, -1].max():.1f} ms")
     print(f"\nload average after: {os.getloadavg()[0]:.1f}")
     print(f"GPU after: {gpu_state()}")
-    difference = np.linalg.norm(poses["cuda"][:, :3, 3] - poses["cpu"][:, :3, 3], axis=1)
-    print(f"largest distance between the two trajectories: {difference.max():.4f} m")
+    if len(poses) == 2:
+        difference = np.linalg.norm(poses["cuda"][:, :3, 3] - poses["cpu"][:, :3, 3], axis=1)
+        print(f"largest distance between the two trajectories: {difference.max():.4f} m")
 
 
 if __name__ == "__main__":
