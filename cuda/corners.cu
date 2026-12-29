@@ -2,7 +2,7 @@
 // sequential and stays on the CPU (features._select).
 #include "api.h"
 
-namespace stereotrail {
+namespace parallax {
 namespace {
 
 struct Products {
@@ -76,9 +76,9 @@ Products products_in(Buffer& buffer, size_t count) {
 }
 
 }  // namespace
-}  // namespace stereotrail
+}  // namespace parallax
 
-using namespace stereotrail;
+using namespace parallax;
 
 int st_corner_score(Context* context, const Pyramid* pyramid, int radius, float* out) {
     return guarded([&] {

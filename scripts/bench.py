@@ -2,7 +2,7 @@
 
 The input is the rendered town with the image size of the OAK-D Lite (640 x 480): the first
 frames of the reference drive. No camera is used. The script renders the frames one time and
-keeps them in ~/.cache/stereotrail. It also compares the two trajectories with the truth.
+keeps them in ~/.cache/parallax. It also compares the two trajectories with the truth.
 
     taskset -c 0-3 uv run python scripts/bench.py --frames 120
 """
@@ -19,10 +19,10 @@ from types import SimpleNamespace
 import numba
 import numpy as np
 
-from stereotrail import frontend, metrics, render, se3, sequence, world
-from stereotrail.camera import StereoCamera
-from stereotrail.image import to_gray
-from stereotrail.odometry import Config, Odometry
+from parallax import frontend, metrics, render, se3, sequence, world
+from parallax.camera import StereoCamera
+from parallax.image import to_gray
+from parallax.odometry import Config, Odometry
 
 # The focal length is near that of the OAK-D Lite. The baseline is that of the reference drive
 # (0.5 m), not 7.5 cm, because the town is much larger than a room.

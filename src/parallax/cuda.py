@@ -2,7 +2,7 @@
 
     cmake -S . -B build && cmake --build build -j 4
 
-STEREOTRAIL_CUDA_LIB gives another path to the library. The corner selection and the
+PARALLAX_CUDA_LIB gives another path to the library. The corner selection and the
 round-trip test of the tracker are the CPU functions: only the pixel work is on the GPU.
 """
 
@@ -25,8 +25,8 @@ _F64 = ndpointer(np.float64, flags="C_CONTIGUOUS")
 
 
 def library_path() -> Path:
-    default = Path(__file__).resolve().parents[2] / "build" / "libstereotrail_cuda.so"
-    return Path(os.environ.get("STEREOTRAIL_CUDA_LIB", default))
+    default = Path(__file__).resolve().parents[2] / "build" / "libparallax_cuda.so"
+    return Path(os.environ.get("PARALLAX_CUDA_LIB", default))
 
 
 @lru_cache(maxsize=1)

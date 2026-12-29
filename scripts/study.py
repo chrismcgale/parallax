@@ -7,11 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-from stereotrail import metrics, sequence
-from stereotrail.odometry import Config
-from stereotrail.run import load, run, save
+from parallax import metrics, sequence
+from parallax.odometry import Config
+from parallax.run import load, run, save
 
-CACHE = Path.home() / ".cache" / "stereotrail"
+CACHE = Path.home() / ".cache" / "parallax"
 DRIVES = {"A": (CACHE / "town", 3, 4), "B": (CACHE / "town-b", 11, 12)}
 VARIANTS = {
     "align": Config(refine_reprojection=False, window=0),

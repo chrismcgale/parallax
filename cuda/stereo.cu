@@ -2,7 +2,7 @@
 // one disparity of the search. The first warp then does the Gauss-Newton steps.
 #include "api.h"
 
-namespace stereotrail {
+namespace parallax {
 namespace {
 
 constexpr int kMaxRadius = 10;
@@ -173,9 +173,9 @@ __global__ void match_points(Image left, Image right, const Point* points, int r
 }
 
 }  // namespace
-}  // namespace stereotrail
+}  // namespace parallax
 
-using namespace stereotrail;
+using namespace parallax;
 
 int st_match(Context* context, const Pyramid* left, const Pyramid* right, int count,
              const double* points, int radius, int max_disparity, double max_cost,

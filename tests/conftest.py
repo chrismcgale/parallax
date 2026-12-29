@@ -1,7 +1,7 @@
 import pytest
 
-from stereotrail import render, world
-from stereotrail.camera import StereoCamera
+from parallax import render, world
+from parallax.camera import StereoCamera
 
 
 @pytest.fixture(scope="session")

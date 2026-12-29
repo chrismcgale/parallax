@@ -3,7 +3,7 @@
 from math import radians, tan
 
 SIGMA_D = 0.25  # px, assumed disparity noise (not measured)
-MAX_DISPARITY = 128  # px, default of stereotrail.stereo.match
+MAX_DISPARITY = 128  # px, default of parallax.stereo.match
 DISTANCES = (0.5, 1.0, 2.0, 5.0, 10.0)  # m
 
 

@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from stereotrail import render, se3, world
-from stereotrail.camera import StereoCamera
+from parallax import render, se3, world
+from parallax.camera import StereoCamera
 
 CAMERA = StereoCamera(320, 120, 170.0, 170.0, 159.5, 59.5, 0.5)
 

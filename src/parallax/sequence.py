@@ -18,7 +18,7 @@ RATE_HZ = 10.0
 
 
 def default_path() -> Path:
-    return Path.home() / ".cache" / "stereotrail" / "town"
+    return Path.home() / ".cache" / "parallax" / "town"
 
 
 def render_sequence(path: Path, frames: int = FRAMES, camera: StereoCamera = CAMERA,
@@ -49,7 +49,7 @@ class Sequence:
         self.path = path or default_path()
         meta = self.path / "meta.json"
         if not meta.exists():
-            raise FileNotFoundError(f"no sequence in {self.path}: run `stereotrail render`")
+            raise FileNotFoundError(f"no sequence in {self.path}: run `parallax render`")
         self.meta = json.loads(meta.read_text())
         self.camera = StereoCamera(**self.meta["camera"])
         truth = self.path / "poses.npy"

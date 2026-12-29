@@ -1,9 +1,9 @@
 ---
-name: stereotrail
-description: Runbook for stereotrail, the stereo visual odometry with a CPU and a CUDA front end. Use to run, build, test, time or debug it, or to record from the OAK-D Lite.
+name: parallax
+description: Runbook for parallax, the stereo visual odometry with a CPU and a CUDA front end. Use to run, build, test, time or debug it, or to record from the OAK-D Lite.
 ---
 
-# stereotrail runbook
+# parallax runbook
 
 ## Run
 
@@ -12,8 +12,8 @@ Use these commands in the repository folder.
 ```sh
 uv run --offline pytest -q && uv run --offline ruff check
 cmake -S . -B build && cmake --build build -j 4       # CUDA library
-uv run --offline stereotrail render                   # ~/.cache/stereotrail/town, about 10 min
-uv run --offline stereotrail run --cuda --out out/run.npz    # --window 0, --no-refine
+uv run --offline parallax render                   # ~/.cache/parallax/town, about 10 min
+uv run --offline parallax run --cuda --out out/run.npz    # --window 0, --no-refine
 taskset -c 0-3 uv run --offline python scripts/bench.py --frames 200   # --window 0
 taskset -c 0-3 uv run --offline python scripts/study.py               # drift table
 taskset -c 0-3 uv run --offline python scripts/make_animation.py      # docs/images/drive.webp

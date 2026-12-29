@@ -30,7 +30,7 @@ def use() -> None:
         "savefig.facecolor": "white",
         "savefig.dpi": 200,
         "svg.fonttype": "path",
-        "svg.hashsalt": "stereotrail",
+        "svg.hashsalt": "parallax",
     })
 
 

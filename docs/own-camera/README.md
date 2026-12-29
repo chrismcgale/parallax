@@ -1,6 +1,6 @@
-# Design study: a stereo camera for stereotrail
+# Design study: a stereo camera for parallax
 
-stereotrail now gets its images from a world that it renders itself. This study tells how to replace
+parallax now gets its images from a world that it renders itself. This study tells how to replace
 that world with images from a stereo camera that you build and measure.
 
 **Status: a paper study.** Nothing is bought, built or measured. All depth errors below are
@@ -81,7 +81,7 @@ Pico clock. Kalibr can then refine the constant offset.
 
 For focal length f in pixels and baseline B, depth is Z = f B / d. A disparity noise σ_d gives
 σ_Z = Z² σ_d / (f B). The table assumes σ_d = 0.25 px, which is not measured. Z min uses the maximum
-disparity of 128 px in `stereotrail.stereo.match`. [`budget.py`](budget.py) reproduces all numbers in
+disparity of 128 px in `parallax.stereo.match`. [`budget.py`](budget.py) reproduces all numbers in
 this section and in the mount section.
 
 | Rig | f [px] | 1 m | 2 m | 5 m | 10 m | Z min |
@@ -132,7 +132,7 @@ The material values are typical values, not measurements of your parts.
 ## Interface: laptop first, Jetson later
 
 **Laptop.** UVC cameras need no driver. A capture program (Python with OpenCV, `v4l2` controls) writes
-the layout of `stereotrail.recording`. Record first and process later: the odometry does not run at
+the layout of `parallax.recording`. Record first and process later: the odometry does not run at
 the camera rate now. For the OAK-D Lite, [the recorder](RECORDING.md) does this. A UVC camera needs
 its own capture code and calibration, then the same `Writer`.
 
@@ -195,7 +195,7 @@ that remain after the fit.
 
 | Stage | What you do by hand | What software does | Exit test |
 |---|---|---|---|
-| 0. OAK-D Lite, US$0 | Confirm that carpark does not need it. Print the board. Measure distances. Walk a loop. | Capture and convert, rectify, run stereotrail | Depth error table and loop end error from real images |
+| 0. OAK-D Lite, US$0 | Confirm that carpark does not need it. Print the board. Measure distances. Walk a loop. | Capture and convert, rectify, run parallax | Depth error table and loop end error from real images |
 | 1. RoAD.B | Order it. Put it on a tripod or a stiff plate. Calibrate. Record. | UVC capture, synchronization test | Measured σ_d. Same tests as stage 0, side by side |
 | 2. Own bar | Order two boards. Cut or choose the bar. Mount, focus, lock. | Two-stream capture, stereo calibration | Calibration stable after one day and one warm-up |
 | 3. Trigger and IMU | Read the board voltage. Wire and solder. Check with a scope or logic analyzer. | Pico firmware, time stamps, Kalibr | Trigger skew and camera to IMU offset measured |

@@ -1,5 +1,5 @@
 // Shared types of the front end. Each kernel repeats the arithmetic of the CPU code in
-// src/stereotrail, in single precision. Positions stay in double precision.
+// src/parallax, in single precision. Positions stay in double precision.
 #pragma once
 
 #include <cuda_runtime.h>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace stereotrail {
+namespace parallax {
 
 constexpr int kMaxLevels = 8;
 
@@ -65,4 +65,4 @@ __device__ inline float warp_sum(float value) {
     return value;
 }
 
-}  // namespace stereotrail
+}  // namespace parallax

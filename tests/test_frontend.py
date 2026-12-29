@@ -3,8 +3,8 @@
 import cv2
 import numpy as np
 
-from stereotrail import features, klt, se3, stereo
-from stereotrail.image import pyramid, to_gray
+from parallax import features, klt, se3, stereo
+from parallax.image import pyramid, to_gray
 
 
 def true_values(camera, poses, depth, points):

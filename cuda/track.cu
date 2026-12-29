@@ -2,7 +2,7 @@
 // the pixels of the patch and add their sums with shuffles.
 #include "api.h"
 
-namespace stereotrail {
+namespace parallax {
 namespace {
 
 constexpr int kMaxRadius = 10;
@@ -146,9 +146,9 @@ __global__ void track_points(Pyramid first, Pyramid second, const Point* points,
 }
 
 }  // namespace
-}  // namespace stereotrail
+}  // namespace parallax
 
-using namespace stereotrail;
+using namespace parallax;
 
 int st_track(Context* context, const Pyramid* first, const Pyramid* second, int count,
              const double* points, const double* guess, int radius, int iterations,

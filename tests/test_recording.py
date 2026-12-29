@@ -6,8 +6,8 @@ import sys
 import numpy as np
 import pytest
 
-from stereotrail import cli, metrics, recording, se3
-from stereotrail.sequence import Sequence
+from parallax import cli, metrics, recording, se3
+from parallax.sequence import Sequence
 
 pytest.importorskip("cv2")
 
@@ -117,7 +117,7 @@ def test_a_recording_loads_and_the_runner_reports_the_end_error(
     assert (folder / "imu.csv").read_text().startswith("t,sensor,x,y,z\n")
 
     out = tmp_path / "run.npz"
-    monkeypatch.setattr(sys, "argv", ["stereotrail", "--data", str(folder), "run",
+    monkeypatch.setattr(sys, "argv", ["parallax", "--data", str(folder), "run",
                                       "--out", str(out)])
     cli.main()
     assert "end error" in capsys.readouterr().out
@@ -129,7 +129,7 @@ def test_a_recording_loads_and_the_runner_reports_the_end_error(
 
 def test_depthai_calibration_is_read_in_metres():
     dai = pytest.importorskip("depthai")
-    from stereotrail import oak
+    from parallax import oak
 
     handler = dai.CalibrationHandler()
     left, right = dai.CameraBoardSocket.CAM_B, dai.CameraBoardSocket.CAM_C

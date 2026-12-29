@@ -1,7 +1,7 @@
 # Record a closed loop with the OAK-D Lite
 
 The camera starts and ends at the same position. The true end error is then zero. The distance that
-stereotrail calculates between the first pose and the last pose is the error of the odometry.
+parallax calculates between the first pose and the last pose is the error of the odometry.
 
 **Status:** the tests use synthetic files. Nobody ran the recorder with the camera.
 
@@ -23,7 +23,7 @@ live. Remove these items or turn them away before you record. A recording stays 
 
 ```sh
 # in the repository folder
-uv run --extra oak stereotrail record --out data/loop1 --seconds 90
+uv run --extra oak parallax record --out data/loop1 --seconds 90
 ```
 
 1. Put the camera against the two books before the 5 s delay ends. Do not touch it.
@@ -42,7 +42,7 @@ Do not do these things:
 ## Measure the end error
 
 ```sh
-uv run stereotrail --data data/loop1 run --out out/loop1.npz
+uv run parallax --data data/loop1 run --out out/loop1.npz
 ```
 
 The first line after the note is the result with bundle adjustment. The second line is the result
@@ -59,6 +59,6 @@ A small end error does not show that the full path is correct: errors can cancel
 
 ## What a recording holds
 
-`src/stereotrail/recording.py` tells the layout: rectified images, `times.csv`, `imu.csv` (if the
+`src/parallax/recording.py` tells the layout: rectified images, `times.csv`, `imu.csv` (if the
 camera has an IMU), and `calibration.json` with the factory values. The odometry does not use the
 IMU now.

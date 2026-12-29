@@ -5,8 +5,8 @@ from scipy.linalg import expm
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
-from stereotrail import pose, se3
-from stereotrail.camera import StereoCamera
+from parallax import pose, se3
+from parallax.camera import StereoCamera
 
 CAMERA = StereoCamera(1000, 400, 600.0, 600.0, 500.0, 200.0, 0.5)
 

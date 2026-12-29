@@ -1,7 +1,7 @@
 import numpy as np
 
-from stereotrail import se3
-from stereotrail.odometry import Odometry
+from parallax import se3
+from parallax.odometry import Odometry
 
 
 def test_one_step_agrees_with_the_true_motion(pairs):

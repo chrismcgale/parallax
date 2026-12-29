@@ -1,4 +1,4 @@
-# stereotrail
+# parallax
 
 Stereo visual odometry: it calculates the path of a camera from the images of a stereo pair. The
 corner detection, the tracking and the stereo matching run on the CPU or with CUDA.
@@ -83,20 +83,20 @@ You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv sync
-uv run stereotrail render        # the drive: about 10 minutes, 470 MB
-uv run stereotrail run           # CPU
+uv run parallax render        # the drive: about 10 minutes, 470 MB
+uv run parallax run           # CPU
 ```
 
 For CUDA you also need a CUDA toolkit (13.5 is tested), CMake 3.25 or later and an NVIDIA GPU.
 
 ```sh
 cmake -S . -B build && cmake --build build -j 4
-uv run stereotrail run --cuda
+uv run parallax run --cuda
 ```
 
 The build targets the GPU of the build machine. For another GPU, give
 `-DCMAKE_CUDA_ARCHITECTURES=87` (87 is Jetson Orin). The package loads
-`build/libstereotrail_cuda.so`. `STEREOTRAIL_CUDA_LIB` gives another path.
+`build/libparallax_cuda.so`. `PARALLAX_CUDA_LIB` gives another path.
 
 ## Record with an OAK-D Lite
 

@@ -1,6 +1,6 @@
 """The main animation: tracked features in the camera, the map of points and the paths.
 
-Uses the output of `stereotrail run`. All points and paths are estimates of the odometry,
+Uses the output of `parallax run`. All points and paths are estimates of the odometry,
 except the black line, which is the true path of the renderer.
 """
 
@@ -11,9 +11,9 @@ import numpy as np
 import style
 from PIL import Image, ImageDraw
 
-from stereotrail import metrics, se3, sequence, stereo
-from stereotrail.image import to_gray
-from stereotrail.run import load
+from parallax import metrics, se3, sequence, stereo
+from parallax.image import to_gray
+from parallax.run import load
 
 WIDTH, CAMERA_HEIGHT, LOWER, MAP_WIDTH = 800, 300, 300, 500
 

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from stereotrail import metrics, se3
+from parallax import metrics, se3
 
 
 def straight(count=1001, step=1.0, scale=1.0):

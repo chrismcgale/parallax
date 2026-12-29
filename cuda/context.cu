@@ -4,7 +4,7 @@
 
 #include "api.h"
 
-namespace stereotrail {
+namespace parallax {
 
 thread_local std::string last_error;
 
@@ -67,9 +67,9 @@ void build_levels(Context& context, Pyramid& pyramid) {
 }
 
 }  // namespace
-}  // namespace stereotrail
+}  // namespace parallax
 
-using namespace stereotrail;
+using namespace parallax;
 
 const char* st_error() { return last_error.c_str(); }
 

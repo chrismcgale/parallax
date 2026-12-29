@@ -3,7 +3,7 @@
 import numpy as np
 from scipy.optimize import least_squares
 
-from stereotrail import graph, loop, se3
+from parallax import graph, loop, se3
 
 
 def test_adjoint_moves_a_twist_across_a_transform():
@@ -61,8 +61,8 @@ def test_hamming_agrees_with_numpy():
 
 
 def test_a_revisit_gives_the_true_motion():
-    from stereotrail import render, world
-    from stereotrail.camera import StereoCamera
+    from parallax import render, world
+    from parallax.camera import StereoCamera
 
     camera = StereoCamera(640, 240, 350.0, 350.0, 319.5, 119.5, 0.5)
     town = world.build_town(moving=False)

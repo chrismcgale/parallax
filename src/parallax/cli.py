@@ -54,7 +54,7 @@ def record(args) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="stereotrail", description=__doc__)
+    parser = argparse.ArgumentParser(prog="parallax", description=__doc__)
     parser.add_argument("--data", type=Path, default=sequence.default_path())
     commands = parser.add_subparsers(dest="command", required=True)
     render = commands.add_parser("render", help="render the drive")

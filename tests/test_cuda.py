@@ -8,10 +8,10 @@ side, so the masks must agree for 99 % of the points.
 import numpy as np
 import pytest
 
-from stereotrail import frontend
-from stereotrail.camera import StereoCamera
-from stereotrail.image import pyramid, to_gray
-from stereotrail.odometry import Config, Odometry
+from parallax import frontend
+from parallax.camera import StereoCamera
+from parallax.image import pyramid, to_gray
+from parallax.odometry import Config, Odometry
 
 CPU = frontend.CPU
 
@@ -58,7 +58,7 @@ def test_corner_score_and_corners(gpu, pairs, kind):
     left = images(pairs, kind)[0]
     ours = gpu.pyramid(left, 1)
     reference = CPU.pyramid(left, 1)
-    from stereotrail.features import corner_score
+    from parallax.features import corner_score
 
     np.testing.assert_allclose(gpu.corner_score(ours, 2), corner_score(reference[0], 2),
                                rtol=0, atol=0.01)
