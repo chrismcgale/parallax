@@ -3,7 +3,8 @@
 The default input is the rendered town with the image size of the OAK-D Lite (640 x 480): the
 first frames of the reference drive. The script renders the frames one time and keeps them in
 ~/.cache/parallax. With --data it reads a rendered drive instead. The times do not include the
-read of the images.
+read of the images. "wait for CPU" is the part of a frame in which the main thread was ready to
+run, but other programs had the cores (Linux run queue).
 
 With --rate, each frame starts on a fixed clock, as with a camera. The CPU and the GPU are
 then idle between frames and can go to a lower clock, so the times are usually longer.
@@ -14,6 +15,7 @@ then idle between frames and can go to a lower clock, so the times are usually l
 """
 
 import argparse
+import gc
 import os
 import platform
 import subprocess
@@ -46,6 +48,14 @@ def gpu_state() -> str:
                               capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "nvidia-smi is not available"  # Jetson has tegrastats
+
+
+def waited() -> float:
+    """Time that this thread was ready to run but had no CPU [s]. Linux only, else 0."""
+    try:
+        return int(Path("/proc/thread-self/schedstat").read_text().split()[1]) * 1e-9
+    except (OSError, IndexError):
+        return 0.0
 
 
 def timed(target, spent: dict, names: dict) -> SimpleNamespace:
@@ -87,7 +97,7 @@ def inputs(path: Path, frames: int):
 
 
 def measure(camera, images, config: Config, rate: float):
-    """Times [ms] of all frames (stages, front end, solvers, total), poses and feature count."""
+    """Times [ms] of all frames (stages, front end, solvers, CPU wait, total) and the poses."""
     odometry = Odometry(camera, config)
     spent = defaultdict(float)
     odometry.front = timed(odometry.front, spent, {stage: stage for stage in STAGES})
@@ -95,16 +105,21 @@ def measure(camera, images, config: Config, rate: float):
     solvers = timed(solvers, spent, {"estimate": "pose", "solve": "bundle adj."})
     odometry._estimate, odometry._solve = solvers.estimate, solvers.solve
     rows, features = [], []
+    gc.collect()
+    gc.freeze()  # as run.run does
     clock = time.perf_counter()
     for index, (left, right) in enumerate(images):
         if rate:
             time.sleep(max(0.0, clock + index / rate - time.perf_counter()))
         spent.clear()
+        before = waited()
         start = time.perf_counter()
         frame = odometry.process(left, right)
         total = time.perf_counter() - start
+        delay = waited() - before
         front = sum(spent[s] for s in STAGES)
-        rows.append([spent[s] for s in STAGES] + [front] + [spent[s] for s in SOLVERS] + [total])
+        rows.append([spent[s] for s in STAGES] + [front] + [spent[s] for s in SOLVERS]
+                    + [delay, total])
         features.append(len(frame.ids))
     return 1000 * np.array(rows), np.array(odometry.trajectory), np.mean(features)
 
@@ -151,7 +166,7 @@ def main() -> None:
         print(f"\n{device}: {features:.0f} features for each frame, final position error "
               f"{final:.3f} m after {length:.1f} m")
         print("  [ms]           median     95th     99th  largest")
-        names = (*STAGES, "front end", *SOLVERS, "odometry")
+        names = (*STAGES, "front end", *SOLVERS, "wait for CPU", "odometry")
         for name, column in zip(names, counted.T, strict=True):
             values = (*np.percentile(column, (50, 95, 99)), column.max())
             print(f"  {name:13s}" + "".join(f"{v:9.2f}" for v in values))

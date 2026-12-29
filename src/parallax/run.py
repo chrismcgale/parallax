@@ -1,5 +1,6 @@
 """Run the odometry over a sequence and keep what the figures need."""
 
+import gc
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,10 @@ class Run:
 def run(sequence, config: Config | None = None, count: int | None = None) -> Run:
     odometry = Odometry(sequence.camera, config or Config())
     frames, seconds = [], []
+    # The objects of the imports stay for the whole run. Without this, each full garbage
+    # collection examines them again and adds approximately 30 ms to one frame.
+    gc.collect()
+    gc.freeze()
     for k in range(count or len(sequence)):
         left, right = sequence.images(k)
         start = time.perf_counter()
