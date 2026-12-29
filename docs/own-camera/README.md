@@ -132,12 +132,9 @@ The material values are typical values, not measurements of your parts.
 ## Interface: laptop first, Jetson later
 
 **Laptop.** UVC cameras need no driver. A capture program (Python with OpenCV, `v4l2` controls) writes
-the layout that `stereotrail.sequence.Sequence` reads: `left/`, `right/` and `meta.json`, plus
-`times.csv` and `imu.csv`. Record first and process later: the odometry does not run at the camera
-rate now. Two changes are necessary in stereotrail:
-
-- rectify the images with your calibration before the matcher,
-- let `Sequence` load a drive without `poses.npy`, and accept a gray left image.
+the layout of `stereotrail.recording`. Record first and process later: the odometry does not run at
+the camera rate now. For the OAK-D Lite, [the recorder](RECORDING.md) does this. A UVC camera needs
+its own capture code and calibration, then the same `Writer`.
 
 Two USB cameras can exceed one USB 2 bus in uncompressed modes. Put them on two controllers, or use
 a lower rate. MJPG compression can decrease the match quality: measure it on a static scene.

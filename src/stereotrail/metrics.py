@@ -58,3 +58,14 @@ def drift(truth: np.ndarray, estimate: np.ndarray, lengths=LENGTHS, step: int = 
 def position_error(truth: np.ndarray, estimate: np.ndarray) -> np.ndarray:
     """(N,) distance between the positions, both paths starting at the same pose."""
     return np.linalg.norm(truth[:, :3, 3] - estimate[:, :3, 3], axis=1)
+
+
+def end_error(estimate: np.ndarray) -> tuple[float, float, float]:
+    """For a path that ends where it starts: distance [m] and angle [rad] between the first
+    and the last estimated pose, and the estimated path length [m]."""
+    error = se3.inverse(estimate[0]) @ estimate[-1]
+    return (
+        float(np.linalg.norm(error[:3, 3])),
+        float(se3.rotation_angle(error[:3, :3])),
+        float(path_length(estimate)[-1]),
+    )

@@ -6,6 +6,10 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["numpy>=2", "numba>=0.61", "pillow>=11"]
 
+[project.optional-dependencies]
+# The recorder for an OAK-D Lite. The odometry and the tests do not need it.
+oak = ["depthai==3.11.0", "opencv-python-headless>=4.10"]
+
 [project.scripts]
 stereotrail = "stereotrail.cli:main"
 

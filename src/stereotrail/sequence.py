@@ -1,4 +1,7 @@
-"""The rendered drive on disk, so that each experiment sees the same images."""
+"""A sequence of stereo pairs on disk: the rendered drive, or a recording from a camera.
+
+See `recording` for the layout of a recording. It has no true poses.
+"""
 
 import json
 from pathlib import Path
@@ -40,7 +43,7 @@ def render_sequence(path: Path, frames: int = FRAMES, camera: StereoCamera = CAM
 
 
 class Sequence:
-    """A rendered drive. poses[i] is T_wc with the world at the first camera."""
+    """poses[i] is T_wc with the world at the first camera. `poses` is None for a recording."""
 
     def __init__(self, path: Path | None = None):
         self.path = path or default_path()
@@ -49,10 +52,11 @@ class Sequence:
             raise FileNotFoundError(f"no sequence in {self.path}: run `stereotrail render`")
         self.meta = json.loads(meta.read_text())
         self.camera = StereoCamera(**self.meta["camera"])
-        self.poses = np.load(self.path / "poses.npy", allow_pickle=False)
+        truth = self.path / "poses.npy"
+        self.poses = np.load(truth, allow_pickle=False) if truth.exists() else None
 
     def __len__(self) -> int:
-        return len(self.poses)
+        return self.meta["frames"]
 
     def colour(self, index: int) -> np.ndarray:
         return np.asarray(Image.open(self.path / "left" / f"{index:05d}.png"))
