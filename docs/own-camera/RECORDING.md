@@ -22,7 +22,7 @@ live. Remove these items or turn them away before you record. A recording stays 
 ## Record
 
 ```sh
-cd /home/archriso/software/github/stereotrail
+# in the repository folder
 uv run --extra oak stereotrail record --out data/loop1 --seconds 90
 ```
 
