@@ -6,12 +6,18 @@ that world with images from a stereo camera that you build and measure.
 **Status: a paper study.** Nothing is bought, built or measured. All depth errors below are
 calculations.
 
+[`figures.py`](figures.py) draws the figures (`uv run python docs/own-camera/figures.py`).
+
 ## Recommendation
 
 1. Start at no cost. Record with the OAK-D Lite that you have, and measure ground truth.
 2. Then buy one synchronized USB stereo module (US$79.99). It works on the laptop and needs no driver.
 3. Then build your own bar with two global shutter modules, a measured baseline and a trigger.
 4. Add the IMU and the common clock. Move to a Jetson Orin Nano last.
+
+![Five stages as simple drawings, from the OAK-D Lite to the Jetson, with the cost of each stage and the total so far](images/stages.svg)
+
+*Stages and prices (diagram, not to scale). Prices are from the shop pages, without tax or shipping.*
 
 The OAK-D Lite already has a synchronized global shutter pair and an IMU. Your own camera does not
 win on convenience. It gives a longer baseline, more pixels, and work that you can show: optics,
@@ -52,9 +58,17 @@ A global shutter exposes all rows at one time. The two cameras must also expose 
 - **Stage 3 (own bar):** one microcontroller output drives the trigger inputs of the two cameras.
   Use wires of equal length.
 
+![Block diagram: the Pico 2 sends the trigger through a level shifter to both cameras, reads the IMU, and sends times to the laptop](images/wiring.svg)
+
+![Time line: each trigger pulse starts one exposure of both cameras, and IMU samples run on the same clock](images/timing.svg)
+
+*Wiring and timing of stage 3 (design, not built). The image time is the middle of the exposure.*
+
 Arducam describes an external trigger mode for its OV9281 USB boards, set through `v4l2-ctl`
 controls. The trigger voltage for the USB board is **not confirmed**. Some Arducam boards use 1.8 V.
-Read the documentation of the board before you connect a 3.3 V output.
+Read the documentation of the board before you connect a 3.3 V output. The dimension drawing in the
+[data sheet][ds] of this board does not show the trigger contacts. Find them before you buy the second
+board.
 
 ## IMU and time synchronization
 
@@ -92,9 +106,22 @@ this section and in the mount section.
 | Own bar, 1280 px, 120 mm | 914 | 0.23 cm | 0.91 cm | 5.7 cm | 23 cm | 0.86 m |
 | Own bar, 1280 px, 200 mm | 914 | 0.14 cm | 0.55 cm | 3.4 cm | 14 cm | 1.43 m |
 
+![Depth error against distance on logarithmic axes: the 120 mm bar has the lowest noise but the farthest near limit](images/depth_error.svg)
+
+*Calculated 1σ depth noise (solid, σ_d = 0.25 px, assumed) and the bias from a 0.01° yaw error
+(dashed). Each line starts at Z min.*
+
 Use **120 mm** for the own bar. It decreases the noise at 5 m to less than one third of the OAK-D
-Lite value. It also fits across the 150 mm payload bay of tern. Make the bar with a second hole
-position at 60 mm for close work indoors.
+Lite value. Make the bar with a second hole position at 60 mm for close work indoors.
+
+The boards are 38 x 38 mm, so the bar is 158 mm wide across the boards. It does **not** fit across the
+150 mm payload bay of tern. For tern, use a baseline of 110 mm or less, or mount the bar outside the
+bay.
+
+![View from above of the two fields of view, and the image overlap against distance](images/overlap.svg)
+
+*Fields of view (calculated from the data sheet angles, without lens distortion). The dots mark Z min
+for a maximum disparity of 128 px.*
 
 A rotation error between the two cameras causes a bias that noise averaging does not remove. A yaw
 error δθ gives a depth error of Z² δθ / B. At 5 m and B = 120 mm, 0.01° gives 3.6 cm and 0.05° gives
@@ -122,8 +149,16 @@ Exposure limits motion blur. At 100°/s and f = 914 px, 1 ms gives 1.6 px and 5 
 
 The material values are typical values, not measurements of your parts.
 
+![Front and side drawing of the camera bar: two 38 mm boards at a 120 mm baseline on a plate and a 2020 extrusion](images/bar.svg)
+
+*Design drawing of the own bar (not built). Board, hole and lens sizes are from the
+[Arducam data sheet][ds]. Plate, standoff and extrusion sizes are choices. Measure your parts before
+you drill.*
+
 - Use one aluminium extrusion or a carbon tube as the structure.
-- Screw the two camera boards to that one part. Use four screws for each board.
+- Screw a flat 3 mm aluminium plate to it. The 34 mm hole pattern of a board does not fit on a 20 mm
+  extrusion face.
+- Screw each camera board to the plate with four M2.5 screws on standoffs.
 - Print only the parts that protect or locate: covers, cable clamps, the tripod adapter.
 - Print those parts in ABS or ASA on the Voron 2.4 if they go in the sun.
 - Do not let a cable pull on a camera board.
@@ -199,7 +234,7 @@ that remain after the fit.
 | 1. RoAD.B | Order it. Put it on a tripod or a stiff plate. Calibrate. Record. | UVC capture, synchronization test | Measured σ_d. Same tests as stage 0, side by side |
 | 2. Own bar | Order two boards. Cut or choose the bar. Mount, focus, lock. | Two-stream capture, stereo calibration | Calibration stable after one day and one warm-up |
 | 3. Trigger and IMU | Read the board voltage. Wire and solder. Check with a scope or logic analyzer. | Pico firmware, time stamps, Kalibr | Trigger skew and camera to IMU offset measured |
-| 4. Jetson and drone | Get the Jetson. Make the mount. Do all flight work. | Port the capture, start the CUDA kernels | Recording on the move with no lost frame |
+| 4. Jetson and drone | Get the Jetson. Make the mount. Do all flight work. | Port the capture, run the CUDA front end | Recording on the move with no lost frame |
 
 Stage 0 decides if stages 2 and 3 are worth the work. If stage 0 shows that the matcher or the
 calibration limits the error, repair that first.
@@ -240,6 +275,7 @@ At an **assumed** rate of 1.40 CAD for 1 USD, the total is approximately C$287, 
 and duty. Not priced: bar, screws, wires, level shifter, USB cables, tripod, calibration plate and
 filament. You can have most of these. The Jetson (stage 4) costs US$450 or more if you buy one.
 
+[ds]: https://www.uctronics.com/download/Amazon/B0332_OV9281_Global_Shutter_UVC_Camera_Datasheet.pdf
 [roadb]: https://www.uctronics.com/arducam-road-b-1mp-mono-global-shutter-synchronized-stereo-camera-55mm-baseline-usb2-kit-with-enclosure.html
 [ov9281usb]: https://www.uctronics.com/arducam-120fps-global-shutter-usb-camera-board-1mp-720p-ov9281-uvc-webcam-module-with-low-distortion-m12-lens.html
 [wsusb]: https://www.waveshare.com/ov9281-1mp-usb-camera-a.htm
