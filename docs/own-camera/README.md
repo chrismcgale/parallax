@@ -1,5 +1,7 @@
 # Design study: a stereo camera for parallax
 
+**Not planned:** the camera build is dropped. parallax uses the OAK-D Lite. This study stays for reference.
+
 parallax now gets its images from a world that it renders itself. This study tells how to replace
 that world with images from a stereo camera that you build and measure.
 
