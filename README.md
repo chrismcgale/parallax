@@ -16,7 +16,8 @@ uses the CUDA front end and bundle adjustment. The map uses the CPU stereo match
   image row with a right-to-left check.
 - CUDA kernels for these three steps, with the CPU code as the reference.
 - Motion from RANSAC on three-point alignments, then Gauss-Newton on the reprojection error.
-- Bundle adjustment on a window of the last 8 poses.
+- Bundle adjustment on a window of the last 8 poses. The pose solver and the bundle adjustment
+  are compiled with numba. Their numpy versions are the reference (`run --reference-solver`).
 - A ray caster that renders a town with true depth and true poses.
 - A recorder and a loader for an OAK-D Lite.
 
@@ -24,43 +25,76 @@ Loop closure (`loop.py`, `graph.py`) has tests but the `run` command does not us
 
 ## Run time
 
-The input is the first 200 frames of the rendered drive at 640 x 480, the image size of the OAK-D
-Lite. There are 285 features for each frame. The first 10 frames do not count. Hardware: an x86-64
-laptop with an RTX 5070 Laptop GPU. The CPU code used 4 cores.
+At 20 frames each second, one stereo pair has 50 ms. The full odometry (CUDA front end, pose
+solver, bundle adjustment with a window of 8) stays inside this limit at the 95th and the 99th
+percentile.
 
-**These times are preliminary.** Other programs used the machine during the runs (load average
-3 to 9). Each column is one run.
+Hardware: a laptop with an Intel Core Ultra 9 285H and an RTX 5070 Laptop GPU. The program had 4
+cores. **The machine was not idle:** other programs ran during all measurements (load average 5
+to 11). Each drive has 640 frames of 960 x 360 pixels and approximately 380 features for each
+frame. The first 10 frames do not count. The times do not include the read of the images.
 
-| Median time for each stereo pair [ms] | CPU | CUDA |
+| Full odometry, five drives [ms] | Median | 95th | 99th | Largest | Frames over 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One frame each 50 ms (20 frames each second) | 11 to 14 | 14 to 26 | 15 to 32 | 20 to 70 | 3 of 3150 |
+| No wait between frames | 7 to 23 | 9 to 26 | 9 to 27 | 10 to 30 | 0 of 3150 |
+
+Each range is from the best drive to the worst drive. The 3 slow frames are all on the last drive,
+at the highest load. In that run, a frame waited up to 57 ms for a CPU core. This is not a
+real-time system: it cannot promise a largest time.
+
+Each step of the GPU is fast or slow with the power state of the GPU. For example, the tracker
+takes approximately 0.6 ms or 10 ms. This is the reason for the large range of the medians.
+
+The solvers are compiled with numba and use one CPU thread. The numpy code is the reference. This
+table compares the two on the first 200 frames at 640 x 480 (the image size of the OAK-D Lite),
+with the CUDA front end and no wait between frames:
+
+| Median and 95th percentile [ms] | Compiled | numpy reference |
 | --- | ---: | ---: |
-| Pyramid | 0.48 | 0.14 |
-| Corners | 6.5 | 0.90 |
-| Tracking | 15 | 0.53 |
-| Stereo matching | 27 | 0.39 |
-| **Front end** | **50** | **2.0** |
-| Full odometry, window of 8 | 82 | 35 |
-| Full odometry, no bundle adjustment | 36 | 7.9 |
+| Pose solver | 1.8, 2.2 | 7.3, 13 |
+| Bundle adjustment | 1.6, 3.0 | 20, 35 |
+| Full odometry | 25, 28 | 31, 61 |
 
-At 20 frames each second, one pair has 50 ms. With CUDA, the front end is well inside this limit.
-The full odometry with bundle adjustment has a median inside the limit, but its 95th percentile
-is 120 to 150 ms. Bundle adjustment and the pose solver are Python code on the CPU. Without bundle
-adjustment, the 95th percentile is 10 ms.
+In this run the GPU was in its slow state for most frames with the compiled solver, and in its
+fast state for most frames with the reference. Thus the solver rows show the change better than
+the last row. Before this change, the full odometry had a 95th percentile of 107 to 150 ms.
 
-The corner time with CUDA includes the selection of the corners, which is sequential and stays on
-the CPU. The GPU was not idle for all runs.
+Without a GPU, the same input takes 38 ms at the median and 48 ms at the 95th percentile, and 5 of
+190 frames are over 50 ms. Thus the CPU path has almost no margin.
 
-On these 200 frames, the CPU and CUDA paths with bundle adjustment are at most 4 mm apart. Both
-have a final position error of 0.27 m after 157 m. Without bundle adjustment they are at most
-22 mm apart.
+The bundle adjustment does not run on its own thread. It takes a few milliseconds, so tracking
+does not have to continue without it. Also, the result does not depend on the timing.
 
-The Jetson Orin Nano is the next target. The kernels compile for its compute capability (8.7) on
-the laptop, but they did not run on a Jetson.
+A full garbage collection of Python added approximately 30 ms to one frame in some runs. `run`
+moves the start-up objects out of the collector (`gc.freeze`). Do the same if you call
+`Odometry.process` from your own loop.
 
-Reproduce a column pair with `scripts/bench.py` (`--window 0` for no bundle adjustment):
+**Jetson Orin Nano:** nothing here was measured on a Jetson. The kernels compile for its compute
+capability (8.7) on the laptop. Its CPU and GPU are much slower, so these times do not apply to
+it. Measure with `scripts/bench.py` there. The project needs CMake 3.25 and Python 3.12, which
+are newer than the JetPack versions.
 
 ```sh
 taskset -c 0-3 uv run python scripts/bench.py --frames 200
+taskset -c 0-3 uv run python scripts/bench.py --data ~/.cache/parallax/town --frames 640 \
+    --devices cuda --rate 20
 ```
+
+## Accuracy of the compiled solver
+
+`scripts/lockstep.py` gives each input of the compiled solver to the numpy reference too. On four
+drives (639 calls of each solver for each drive), the inliers are the same, and the poses differ
+by less than 1e-12.
+
+`scripts/accuracy.py` runs the whole odometry with each solver. Round-off differences become
+larger when a feature is near a threshold, so the two paths are not identical. On five drives of
+approximately 488 m, with three RANSAC seeds each:
+
+- The drift of the two solvers differs by 0.0011 percentage points or less. The seed changes the
+  drift by up to 0.011 percentage points.
+- The two live paths are at most 26 mm apart.
+- No run lost a frame.
 
 ## Drift
 
@@ -121,6 +155,8 @@ uv run ruff check
 
 The tests compare the code with independent references: the true depth and motion of the renderer,
 OpenCV, SciPy and finite differences.
+
+`tests/test_native.py` compares the compiled solvers with the numpy solvers.
 
 `tests/test_cuda.py` compares each CUDA step with the CPU code on rendered images, also with points
 outside the image and with an image of odd size. Tracked positions and disparities must agree

@@ -16,6 +16,8 @@ uv run --offline parallax render                   # ~/.cache/parallax/town, abo
 uv run --offline parallax run --cuda --out out/run.npz    # --window 0, --no-refine
 taskset -c 0-3 uv run --offline python scripts/bench.py --frames 200   # --window 0
 taskset -c 0-3 uv run --offline python scripts/study.py               # drift table
+taskset -c 0-3 uv run --offline python scripts/accuracy.py DRIVE...    # compiled and reference
+taskset -c 0-3 uv run --offline python scripts/lockstep.py DRIVE...    # the same, call by call
 taskset -c 0-3 uv run --offline python scripts/make_animation.py      # docs/images/drive.webp
 ```
 
@@ -54,8 +56,14 @@ Recording: `docs/own-camera/RECORDING.md`. Start the camera only when the owner 
 - Change the reference solver and `native.py` together.
 - `Odometry()` calls `native.warm_up`. The first call after a change of `native.py` compiles the
   kernels, which takes some seconds. numba keeps the result in `__pycache__`.
-- Set `OPENBLAS_NUM_THREADS=1` for the reference solver on a loaded machine. Its BLAS threads
-  compete with the other processes. The compiled solver does not have this problem.
+- The reference solver is slow on a loaded machine. `OPENBLAS_NUM_THREADS=1` did not change its
+  BLAS calls in a test: they use one thread.
+- A full garbage collection adds approximately 30 ms to one frame. `run.run` and `bench.py` call
+  `gc.freeze()` after the start.
+- `bench.py` shows "wait for CPU" for each frame. Look there first for a slow frame: other
+  programs on the same cores are the usual cause.
+- The GPU changes its power state between runs and in a run. A tracker time of 10 ms and not
+  0.6 ms is not an error.
 - `scripts/bench.py --rate 20` gives the latency with idle time between frames.
 - Change the CPU and the CUDA code together. The kernels repeat the CPU arithmetic in float.
 - Positions are double in the kernels. A position becomes an integer part and a float fraction.
@@ -72,5 +80,7 @@ Recording: `docs/own-camera/RECORDING.md`. Start the camera only when the owner 
   vectorized the point bookkeeping in `odometry.py`. Profile before this change (CUDA front end,
   640 x 480): bundle adjustment about 60 ms, pose solver about 20 ms, front end about 5 ms for
   each frame. No CUDA solver: the problem is small (about 500 points, 7 free poses).
+- 2026-12-29: results after the change (load average 5 to 11): 95th percentile 14 to 26 ms at 20
+  frames each second. See README. No solver thread.
 - 2026-12-29: the plan for an own camera (`docs/own-camera`) is stopped. The files stay.
 - Added the CUDA front end (corners, tracker, stereo), `--cuda`, `scripts/bench.py`.
