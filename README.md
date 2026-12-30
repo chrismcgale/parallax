@@ -30,21 +30,20 @@ solver, bundle adjustment with a window of 8) stays inside this limit at the 95t
 percentile.
 
 Hardware: a laptop with an Intel Core Ultra 9 285H and an RTX 5070 Laptop GPU. The program had 4
-cores. **The machine was not idle:** other programs ran during all measurements (load average 5
-to 11). Each drive has 640 frames of 960 x 360 pixels and approximately 380 features for each
-frame. The first 10 frames do not count. The times do not include the read of the images.
+cores, and CPU turbo boost was off. No other test or build ran (load average 2 to 4). Each drive has
+640 frames of 960 x 360 pixels and approximately 380 features for each frame. The first 10 frames do
+not count. The times do not include the read of the images.
 
 | Full odometry, five drives [ms] | Median | 95th | 99th | Largest | Frames over 50 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| One frame each 50 ms (20 frames each second) | 11 to 14 | 14 to 26 | 15 to 32 | 20 to 70 | 3 of 3150 |
-| No wait between frames | 7 to 23 | 9 to 26 | 9 to 27 | 10 to 30 | 0 of 3150 |
+| One frame each 50 ms (20 frames each second) | 12 to 15 | 14 to 17 | 15 to 19 | 15 to 19 | 0 of 3150 |
+| No wait between frames | 7 | 9 to 10 | 11 to 12 | 12 to 13 | 0 of 3150 |
 
-Each range is from the best drive to the worst drive. The 3 slow frames are all on the last drive,
-at the highest load. In that run, a frame waited up to 57 ms for a CPU core. This is not a
-real-time system: it cannot promise a largest time.
+Each range is from the best drive to the worst drive. This is not a real-time system: it cannot
+promise a largest time. With other programs on the machine (load average 5 to 11), 3 of 3150 frames
+took more than 50 ms.
 
-Each step of the GPU is fast or slow with the power state of the GPU. For example, the tracker
-takes approximately 0.6 ms or 10 ms. This is the reason for the large range of the medians.
+The GPU goes to a slow state between frames, so the paced frames take longer than the others.
 
 The solvers are compiled with numba and use one CPU thread. The numpy code is the reference. This
 table compares the two on the first 200 frames at 640 x 480 (the image size of the OAK-D Lite),
@@ -52,16 +51,12 @@ with the CUDA front end and no wait between frames:
 
 | Median and 95th percentile [ms] | Compiled | numpy reference |
 | --- | ---: | ---: |
-| Pose solver | 1.8, 2.2 | 7.3, 13 |
-| Bundle adjustment | 1.6, 3.0 | 20, 35 |
-| Full odometry | 25, 28 | 31, 61 |
+| Pose solver | 1.7, 2.0 | 6.9, 10 |
+| Bundle adjustment | 1.6, 3.0 | 18, 32 |
+| Full odometry | 5.9, 8.7 | 29, 45 |
 
-In this run the GPU was in its slow state for most frames with the compiled solver, and in its
-fast state for most frames with the reference. Thus the solver rows show the change better than
-the last row. Before this change, the full odometry had a 95th percentile of 107 to 150 ms.
-
-Without a GPU, the same input takes 38 ms at the median and 48 ms at the 95th percentile, and 5 of
-190 frames are over 50 ms. Thus the CPU path has almost no margin.
+Without a GPU, the same input takes 28 ms at the median and 34 ms at the 95th percentile, and none
+of 190 frames is over 50 ms.
 
 The bundle adjustment does not run on its own thread. It takes a few milliseconds, so tracking
 does not have to continue without it. Also, the result does not depend on the timing.
